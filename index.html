@@ -247,11 +247,108 @@
             color: white;
         }
 
+        .star-btn {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.5);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            opacity: 1;
+            transform: scale(1);
+            transition: all 0.2s ease;
+            z-index: 5;
+        }
+
+        .star-btn svg {
+            width: 14px;
+            height: 14px;
+            color: #252028;
+            stroke-width: 2;
+            transition: all 0.2s ease;
+        }
+
+        .star-btn.starred svg {
+            fill: #FFD700;
+            color: #FFD700;
+        }
+
+        .star-btn:hover {
+            background: rgba(255, 215, 0, 0.2);
+        }
+
         @media (max-width: 639px) {
             .delete-x {
                 opacity: 0.7;
                 transform: scale(1);
             }
+        }
+
+        .quantity-control {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            position: absolute;
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .quantity-control button {
+            width: 20px;
+            height: 20px;
+            border-radius: 6px;
+            border: 1px solid rgba(201, 182, 242, 0.6);
+            background: rgba(255, 255, 255, 0.4);
+            color: #252028;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            font-size: 14px;
+            line-height: 1;
+            padding: 0;
+        }
+
+        .quantity-control button:hover {
+            background: rgba(201, 182, 242, 0.35);
+        }
+
+        .quantity-control button:active {
+            background: rgba(201, 182, 242, 0.55);
+            transform: scale(0.95);
+        }
+
+        .quantity-control .quantity-input {
+            width: 32px;
+            height: 20px;
+            border-radius: 6px;
+            border: 1px solid rgba(201, 182, 242, 0.6);
+            background: rgba(255, 255, 255, 0.4);
+            color: #252028;
+            text-align: center;
+            font-size: 12px;
+            font-weight: 500;
+            outline: none;
+            padding: 0;
+            -moz-appearance: textfield;
+        }
+
+        .quantity-control .quantity-input::-webkit-outer-spin-button,
+        .quantity-control .quantity-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        .quantity-control .quantity-input:focus {
+            background: rgba(255, 255, 255, 0.7);
         }
     </style>
 </head>
@@ -261,7 +358,7 @@
         <header class="flex flex-col sm:flex-row items-center justify-between gap-6 mb-8">
             <div>
                 <h1 class="logo-text">CHECK！</h1>
-                <p class="subtitle-text text-deep-charcoal/50 mt-2">Pack light, check right.</p>
+                <p class="subtitle-text text-deep-charcoal/50 mt-2">PACK IT LIGHT, CHECK IT RIGHT.</p>
             </div>
             
             <div class="flex items-center gap-4">
@@ -276,6 +373,9 @@
                 
                 <button id="reset-btn" class="button-press px-5 py-2.5 rounded-20 bg-lavender-mist/80 text-deep-charcoal font-medium hover:bg-deep-lavender transition-colors backdrop-blur-sm">
                     一键重置
+                </button>
+                <button id="filter-btn" class="button-press px-5 py-2.5 rounded-20 bg-lavender-mist/80 text-deep-charcoal font-medium hover:bg-deep-lavender transition-colors backdrop-blur-sm">
+                    未勾选
                 </button>
             </div>
         </header>
@@ -332,18 +432,19 @@
         const STORAGE_KEY_INTERNATIONAL = 'checklist_international';
         
         const defaultDomesticItems = [
-            { id: 1, name: '身份证', checked: false },
-            { id: 2, name: '手机充电器', checked: false },
-            { id: 3, name: '口罩', checked: false },
-            { id: 4, name: '纸巾', checked: false },
+            { id: 1, name: '身份证', checked: false, quantity: 1, starred: false },
+            { id: 2, name: '手机充电器', checked: false, quantity: 1, starred: false },
+            { id: 3, name: '口罩', checked: false, quantity: 1, starred: false },
+            { id: 4, name: '纸巾', checked: false, quantity: 1, starred: false },
         ];
         
         const defaultInternationalItems = [
-            { id: 1, name: '护照', checked: false },
-            { id: 2, name: 'Visa卡', checked: false },
+            { id: 1, name: '护照', checked: false, quantity: 1, starred: false },
+            { id: 2, name: 'Visa卡', checked: false, quantity: 1, starred: false },
         ];
 
         let currentTab = 'domestic';
+        let filterUnchecked = false;
         let items = {
             domestic: [],
             international: []
@@ -354,6 +455,7 @@
         const itemInput = document.getElementById('item-input');
         const addBtn = document.getElementById('add-btn');
         const resetBtn = document.getElementById('reset-btn');
+        const filterBtn = document.getElementById('filter-btn');
         const tabDomestic = document.getElementById('tab-domestic');
         const tabInternational = document.getElementById('tab-international');
         const confirmModal = document.getElementById('confirm-modal');
@@ -397,17 +499,47 @@
                 return;
             }
             
+            let displayItems = filterUnchecked
+                ? currentItems.filter(item => !item.checked)
+                : currentItems;
+            
+            displayItems = [...displayItems].sort((a, b) => {
+                const aStarred = a.starred || false;
+                const bStarred = b.starred || false;
+                if (aStarred && !bStarred) return -1;
+                if (!aStarred && bStarred) return 1;
+                return 0;
+            });
+            
+            if (displayItems.length === 0) {
+                emptyState.classList.remove('hidden');
+                emptyState.querySelector('p').textContent = filterUnchecked ? '所有物品都已勾选' : '还没有添加物品';
+                emptyState.querySelector('p:nth-of-type(2)').textContent = filterUnchecked ? '' : '在上方输入框添加你的出行必备物品';
+                return;
+            }
+            
             emptyState.classList.add('hidden');
             
-            currentItems.forEach((item, index) => {
+            displayItems.forEach((item, index) => {
                 const card = document.createElement('div');
-                card.className = `item-card card-transition cursor-pointer rounded-20 p-5 flex items-center justify-center min-h-[100px] ${item.checked ? 'bg-deep-lavender' : 'bg-lavender-mist/80'} text-deep-charcoal font-medium text-center select-none fade-in backdrop-blur-sm shadow-card/30`;
+                card.className = `item-card card-transition cursor-pointer rounded-20 p-5 flex flex-col items-center justify-center min-h-[120px] ${item.checked ? 'bg-deep-lavender' : 'bg-lavender-mist/80'} text-deep-charcoal font-medium text-center select-none fade-in backdrop-blur-sm shadow-card/30`;
                 card.style.animationDelay = `${index * 50}ms`;
                 card.dataset.id = item.id;
                 
                 const nameSpan = document.createElement('span');
+                nameSpan.className = 'mb-5';
                 nameSpan.textContent = item.name;
                 card.appendChild(nameSpan);
+                
+                // 左上角星标按钮
+                const starBtn = document.createElement('div');
+                starBtn.className = `star-btn ${item.starred ? 'starred' : ''}`;
+                starBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
+                starBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    toggleStar(item.id);
+                });
+                card.appendChild(starBtn);
                 
                 // 右上角删除按钮
                 const deleteX = document.createElement('div');
@@ -418,6 +550,31 @@
                     deleteItem(item.id, card);
                 });
                 card.appendChild(deleteX);
+                
+                // 底部数量控件
+                const quantityControl = document.createElement('div');
+                quantityControl.className = 'quantity-control';
+                quantityControl.innerHTML = `
+                    <button type="button" class="minus-btn" aria-label="减少数量">−</button>
+                    <input type="number" class="quantity-input" value="${item.quantity || 1}" min="1" readonly>
+                    <button type="button" class="plus-btn" aria-label="增加数量">+</button>
+                `;
+                
+                const minusBtn = quantityControl.querySelector('.minus-btn');
+                const plusBtn = quantityControl.querySelector('.plus-btn');
+                const quantityInput = quantityControl.querySelector('.quantity-input');
+                
+                minusBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    updateQuantity(item.id, -1, quantityInput);
+                });
+                
+                plusBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    updateQuantity(item.id, 1, quantityInput);
+                });
+                
+                card.appendChild(quantityControl);
                 
                 card.addEventListener('click', () => toggleItem(item.id));
                 itemsContainer.appendChild(card);
@@ -459,6 +616,39 @@
             }, 250);
         }
 
+        function toggleStar(id) {
+            const currentItems = items[currentTab];
+            const item = currentItems.find(i => i.id === id);
+            if (item) {
+                item.starred = !item.starred;
+                saveItems();
+                renderItems();
+            }
+        }
+
+        function updateQuantity(id, change, inputEl) {
+            const currentItems = items[currentTab];
+            const item = currentItems.find(i => i.id === id);
+            if (!item) return;
+            
+            const currentQuantity = item.quantity || 1;
+            const newQuantity = currentQuantity + change;
+            
+            if (newQuantity < 1) return;
+            
+            item.quantity = newQuantity;
+            saveItems();
+            inputEl.value = newQuantity;
+        }
+
+        function clearFilter() {
+            if (filterUnchecked) {
+                filterUnchecked = false;
+                filterBtn.classList.remove('delete-btn-active');
+                filterBtn.textContent = '未勾选';
+            }
+        }
+
         function addItem() {
             const name = itemInput.value.trim();
             if (!name) {
@@ -473,11 +663,14 @@
             currentItems.push({
                 id: newId,
                 name: name,
-                checked: false
+                checked: false,
+                quantity: 1,
+                starred: false
             });
             
             itemInput.value = '';
             saveItems();
+            clearFilter();
             renderItems();
             showToast('添加成功');
         }
@@ -488,12 +681,14 @@
                 item.checked = false;
             });
             saveItems();
+            clearFilter();
             renderItems();
             showToast('已重置所有勾选状态');
         }
 
         function switchTab(tab) {
             currentTab = tab;
+            clearFilter();
             
             if (tab === 'domestic') {
                 tabDomestic.classList.add('bg-blush-pink/80', 'text-deep-charcoal', 'shadow-sm');
@@ -520,6 +715,18 @@
 
         resetBtn.addEventListener('click', () => {
             confirmModal.classList.remove('hidden');
+        });
+
+        filterBtn.addEventListener('click', () => {
+            filterUnchecked = !filterUnchecked;
+            if (filterUnchecked) {
+                filterBtn.classList.add('delete-btn-active');
+                filterBtn.textContent = '显示全部';
+            } else {
+                filterBtn.classList.remove('delete-btn-active');
+                filterBtn.textContent = '未勾选';
+            }
+            renderItems();
         });
 
         cancelReset.addEventListener('click', () => {
