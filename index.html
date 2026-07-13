@@ -377,6 +377,9 @@
                 <button id="filter-btn" class="button-press px-5 py-2.5 rounded-20 bg-lavender-mist/80 text-deep-charcoal font-medium hover:bg-deep-lavender transition-colors backdrop-blur-sm">
                     未勾选
                 </button>
+                <button id="sort-btn" class="button-press px-5 py-2.5 rounded-20 bg-lavender-mist/80 text-deep-charcoal font-medium hover:bg-deep-lavender transition-colors backdrop-blur-sm">
+                    新旧排序
+                </button>
             </div>
         </header>
 
@@ -432,19 +435,23 @@
         const STORAGE_KEY_INTERNATIONAL = 'checklist_international';
         
         const defaultDomesticItems = [
-            { id: 1, name: '身份证', checked: false, quantity: 1, starred: false },
-            { id: 2, name: '手机充电器', checked: false, quantity: 1, starred: false },
-            { id: 3, name: '口罩', checked: false, quantity: 1, starred: false },
-            { id: 4, name: '纸巾', checked: false, quantity: 1, starred: false },
+            { id: 1, name: '身份证', checked: false, quantity: 1, starred: false, createdAt: Date.now() - 40000 },
+            { id: 2, name: '手机充电器', checked: false, quantity: 1, starred: false, createdAt: Date.now() - 30000 },
+            { id: 3, name: '口罩', checked: false, quantity: 1, starred: false, createdAt: Date.now() - 20000 },
+            { id: 4, name: '纸巾', checked: false, quantity: 1, starred: false, createdAt: Date.now() - 10000 },
         ];
         
         const defaultInternationalItems = [
-            { id: 1, name: '护照', checked: false, quantity: 1, starred: false },
-            { id: 2, name: 'Visa卡', checked: false, quantity: 1, starred: false },
+            { id: 1, name: '护照', checked: false, quantity: 1, starred: false, createdAt: Date.now() - 20000 },
+            { id: 2, name: 'Visa卡', checked: false, quantity: 1, starred: false, createdAt: Date.now() - 10000 },
         ];
 
         let currentTab = 'domestic';
         let filterUnchecked = false;
+        let sortNewFirst = {
+            domestic: false,
+            international: false
+        };
         let items = {
             domestic: [],
             international: []
@@ -456,6 +463,7 @@
         const addBtn = document.getElementById('add-btn');
         const resetBtn = document.getElementById('reset-btn');
         const filterBtn = document.getElementById('filter-btn');
+        const sortBtn = document.getElementById('sort-btn');
         const tabDomestic = document.getElementById('tab-domestic');
         const tabInternational = document.getElementById('tab-international');
         const confirmModal = document.getElementById('confirm-modal');
@@ -469,11 +477,19 @@
             
             items.domestic = domesticStored ? JSON.parse(domesticStored) : defaultDomesticItems;
             items.international = internationalStored ? JSON.parse(internationalStored) : defaultInternationalItems;
+            
+            const sortStored = localStorage.getItem('checklist_sort');
+            if (sortStored) {
+                const sortData = JSON.parse(sortStored);
+                sortNewFirst.domestic = sortData.domestic || false;
+                sortNewFirst.international = sortData.international || false;
+            }
         }
 
         function saveItems() {
             localStorage.setItem(STORAGE_KEY_DOMESTIC, JSON.stringify(items.domestic));
             localStorage.setItem(STORAGE_KEY_INTERNATIONAL, JSON.stringify(items.international));
+            localStorage.setItem('checklist_sort', JSON.stringify(sortNewFirst));
         }
 
         function showToast(message) {
@@ -508,7 +524,13 @@
                 const bStarred = b.starred || false;
                 if (aStarred && !bStarred) return -1;
                 if (!aStarred && bStarred) return 1;
-                return 0;
+                
+                const aCreated = a.createdAt || 0;
+                const bCreated = b.createdAt || 0;
+                if (sortNewFirst[currentTab]) {
+                    return bCreated - aCreated;
+                }
+                return aCreated - bCreated;
             });
             
             if (displayItems.length === 0) {
@@ -665,7 +687,8 @@
                 name: name,
                 checked: false,
                 quantity: 1,
-                starred: false
+                starred: false,
+                createdAt: Date.now()
             });
             
             itemInput.value = '';
@@ -689,6 +712,7 @@
         function switchTab(tab) {
             currentTab = tab;
             clearFilter();
+            updateSortBtnState();
             
             if (tab === 'domestic') {
                 tabDomestic.classList.add('bg-blush-pink/80', 'text-deep-charcoal', 'shadow-sm');
@@ -729,6 +753,22 @@
             renderItems();
         });
 
+        sortBtn.addEventListener('click', () => {
+            sortNewFirst[currentTab] = !sortNewFirst[currentTab];
+            updateSortBtnState();
+            renderItems();
+        });
+
+        function updateSortBtnState() {
+            if (sortNewFirst[currentTab]) {
+                sortBtn.classList.add('delete-btn-active');
+                sortBtn.textContent = '旧物在后';
+            } else {
+                sortBtn.classList.remove('delete-btn-active');
+                sortBtn.textContent = '新旧排序';
+            }
+        }
+
         cancelReset.addEventListener('click', () => {
             confirmModal.classList.add('hidden');
         });
@@ -748,6 +788,7 @@
         });
 
         loadItems();
+        updateSortBtnState();
         renderItems();
     </script>
 </body>
